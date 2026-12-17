@@ -68,13 +68,23 @@
     }
 
     async function transportRequest(action, payload, context) {
-        if(!['getConfig','getKanbanLineDelivery','getTaskImages','uploadTaskImage','removeTaskImage','setKanbanTaskArchived','deleteKanbanTask','getKanbanTaskDeletion','getDutyMatrix','setDutyAssignment','saveDutyAssignments','saveDutyCatalog','setDutyCapacity','setDrivingCapabilities'].includes(action))return performTransportRequest(action,payload,context);
-        const controller=new AbortController();let timer;
-        const deadline=new Promise((resolve,reject)=>{timer=setTimeout(()=>{
-            reject(Object.assign(new Error('request_timeout'),{reason:'request_timeout'}));controller.abort();
-        },action==='uploadTaskImage'?60000:30000);});
-        try{return await Promise.race([performTransportRequest(action,payload,context,controller.signal),deadline]);}
-        finally{clearTimeout(timer);}
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        let timer;
+        const timeoutMs = action === 'uploadTaskImage' ? 60000 : 30000;
+        const deadline = new Promise((_resolve, reject) => {
+            timer = setTimeout(() => {
+                reject(Object.assign(new Error('request_timeout'), { reason: 'request_timeout' }));
+                controller?.abort();
+            }, timeoutMs);
+        });
+        try {
+            return await Promise.race([
+                performTransportRequest(action, payload, context, controller?.signal),
+                deadline
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     async function performTransportRequest(action, payload, context, signal) {

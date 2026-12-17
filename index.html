@@ -16,10 +16,21 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="dns-prefetch" href="https://static.line-scdn.net">
-    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
 
-    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+            var search = (typeof location !== 'undefined' && location.search) || '';
+            if (ua.indexOf('Line/') !== -1 || /[?&]liff(?:[.=&#]|$)/i.test(search) || /liff\.state/i.test(search)) {
+                var s = document.createElement('script');
+                s.charset = 'utf-8';
+                s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+                s.async = true;
+                document.head.appendChild(s);
+            }
+        })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --app-bg: #f1f5f9;
@@ -3727,6 +3738,8 @@
             var cfg = { current: '', readActions: [] };
             var stale = false, started = false;
             var POLL_MS = 5 * 60 * 1000;
+            var CHECK_COOLDOWN_MS = 60 * 1000;
+            var lastCheckedAt = 0;
 
             function reload() {
                 var url = new URL(window.location.href);
@@ -3800,9 +3813,15 @@
             }
             async function check() {
                 if (stale) return false;
+                lastCheckedAt = Date.now();
                 var remote = await fetchRemote();
                 if (remote && remote !== cfg.current) { markStale(); return false; }
                 return true;
+            }
+            function checkIfStaleByCooldown() {
+                if (stale) return;
+                if (Date.now() - lastCheckedAt < CHECK_COOLDOWN_MS) return;
+                check();
             }
             // Returns true when the caller's mutation should be BLOCKED. Awaits a fresh check
             // right before a save to close the polling race window (see plan Risk note).
@@ -3818,12 +3837,13 @@
                 cfg.readActions = options.readActions || [];
                 if (started) return;
                 started = true;
+                lastCheckedAt = Date.now();
                 setInterval(check, POLL_MS);
                 document.addEventListener('visibilitychange', function () {
-                    if (document.visibilityState === 'visible') check();
+                    if (document.visibilityState === 'visible') checkIfStaleByCooldown();
                 });
-                window.addEventListener('focus', check);
-                window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
+                window.addEventListener('focus', checkIfStaleByCooldown);
+                window.addEventListener('pageshow', function (e) { if (e.persisted) checkIfStaleByCooldown(); });
             }
             return { start: start, check: check, blockIfStale: blockIfStale, isStale: function () { return stale; }, reloadNow: reload };
         })();
@@ -6893,23 +6913,37 @@
             { code: 'MAINTENANCE', name: 'บำรุงรักษาอุปกรณ์ & รถเข็น', category: 'general', icon: 'fa-wrench', description: 'ตรวจเช็คสภาพเครื่องมือ ชาร์จแบตเตอรี่รถยก และดูแลความพร้อมของเครื่องมือ', levels: ['ระดับ 1: ตรวจสภาพเบื้องต้น', 'ระดับ 2: ซ่อมบำรุงขั้นต้นและเปลี่ยนอะไหล่', 'ระดับ 3: วางรอบบำรุงรักษาเชิงป้องกัน (PM)'] }
         ];
         let GLOBAL_EMPLOYEE_SKILLS = [];
+        let _skillsDataLoaded = false;
+        let _skillsDataLoadedToken = '';
+        let _skillsDataPromise = null;
 
-        async function loadSkillsData() {
+        async function loadSkillsData(force = false) {
             if (!sessionToken || !window.AkraSupabaseKPI?.getSkillCatalog) return;
-            try {
-                const [catRes, empSkillsRes] = await Promise.all([
-                    AkraSupabaseKPI.getSkillCatalog(sessionToken).catch(() => ({ skills: GLOBAL_SKILL_CATALOG })),
-                    AkraSupabaseKPI.getEmployeeSkills(sessionToken).catch(() => ({ skills: [] }))
-                ]);
-                if (Array.isArray(catRes?.skills) && catRes.skills.length > 0) {
-                    GLOBAL_SKILL_CATALOG = catRes.skills;
+            if (!force && _skillsDataLoaded && _skillsDataLoadedToken === sessionToken) return;
+            if (_skillsDataPromise && !force) return _skillsDataPromise;
+            const token = sessionToken;
+            _skillsDataPromise = (async () => {
+                try {
+                    const [catRes, empSkillsRes] = await Promise.all([
+                        AkraSupabaseKPI.getSkillCatalog(token).catch(() => ({ skills: GLOBAL_SKILL_CATALOG })),
+                        AkraSupabaseKPI.getEmployeeSkills(token).catch(() => ({ skills: [] }))
+                    ]);
+                    if (sessionToken !== token) return;
+                    if (Array.isArray(catRes?.skills) && catRes.skills.length > 0) {
+                        GLOBAL_SKILL_CATALOG = catRes.skills;
+                    }
+                    if (Array.isArray(empSkillsRes?.skills)) {
+                        GLOBAL_EMPLOYEE_SKILLS = empSkillsRes.skills;
+                    }
+                    _skillsDataLoaded = true;
+                    _skillsDataLoadedToken = token;
+                } catch (err) {
+                    console.warn('Failed to load skills data:', err);
+                } finally {
+                    _skillsDataPromise = null;
                 }
-                if (Array.isArray(empSkillsRes?.skills)) {
-                    GLOBAL_EMPLOYEE_SKILLS = empSkillsRes.skills;
-                }
-            } catch (err) {
-                console.warn('Failed to load skills data:', err);
-            }
+            })();
+            return _skillsDataPromise;
         }
 
         function switchAdminSubTab(subTab) {
@@ -6934,7 +6968,12 @@
             initAdminSettingsState();
             if (subTab === 'workload') renderAdminWorkloadSettings();
             else if (subTab === 'incidents') renderAdminIncidentSettings();
-            else if (subTab === 'skills') renderAdminSkillsSettings();
+            else if (subTab === 'skills') {
+                renderAdminSkillsSettings();
+                Promise.resolve(loadSkillsData()).then(() => {
+                    if (ADMIN_SETTINGS_STATE.activeTab === 'skills') renderAdminSkillsSettings();
+                });
+            }
         }
 
         // ================= ADMIN SKILL CATALOG MODAL & CRUD CONTROLLERS =================
@@ -10589,7 +10628,6 @@
             if(can("adminDashboard")) {
                 document.getElementById('drawer-admin-dash-btn')?.classList.remove('hidden');
                 document.getElementById('drawer-admin-dash-btn')?.classList.add('flex');
-                syncAllBranchesForAdmin();
             }
             if(IS_ADMIN) {
                 document.getElementById('drawer-admin-btn')?.classList.remove('hidden');
@@ -10773,7 +10811,6 @@
             restoreRecordDraft();
             hydrateIncidentPreview(document.getElementById('record-date-error')?.value || _lastRecordDate);
             updateDailyDashboard();
-            loadSkillsData();
             // Cached-first: แสดง cache ทันที แล้ว refresh activity แม้เวลา Daily cache ยังใหม่
             if (isKpiCacheStale(currentBranch)) syncDataFromSheet(false);
             else ScopedRefresher.trigger(currentBranch);
@@ -10960,14 +10997,17 @@
 
             trigger(branch) {
                 if (!branch) return Promise.resolve();
+                this._lastFocusAt = Date.now();
                 return Promise.allSettled([this.refreshIncident(branch), this.refreshWorkload(branch)]);
             }
         };
 
         window.addEventListener('focus', () => {
-            if (currentBranch && sessionToken) {
-                ScopedRefresher.trigger(currentBranch);
-            }
+            if (!currentBranch || !sessionToken) return;
+            const now = Date.now();
+            if (now - (ScopedRefresher._lastFocusAt || 0) < 60000) return;
+            ScopedRefresher._lastFocusAt = now;
+            ScopedRefresher.trigger(currentBranch);
         });
 
         function mergeDailySectionsIntoCache(branch, records) {
@@ -11962,18 +12002,33 @@
         }
 
         async function syncAllBranchesForAdmin() {
+            const force = arguments[0] === true;
             if (!can("adminDashboard")) return;
-            try {
-                // ดึงสองสาขาพร้อมกัน (เดิมต่อคิวกัน ช้ากว่าเท่าตัว)
-                await Promise.all([fetchBranchData('AKRA', '&months=3'), fetchBranchData('TRD', '&months=3')]);
-                _adminFullLoaded = false;
-
-                if(!document.getElementById('view-admin-dash').classList.contains('hidden')) {
-                    renderAdminDashboard();
-                }
-            } catch(e) {
-                console.error("Admin background sync failed", e);
+            const now = Date.now();
+            if (!force && syncAllBranchesForAdmin._token === sessionToken && syncAllBranchesForAdmin._at && (now - syncAllBranchesForAdmin._at) < 60000) {
+                return;
             }
+            if (syncAllBranchesForAdmin._promise && !force) return syncAllBranchesForAdmin._promise;
+            const token = sessionToken;
+            syncAllBranchesForAdmin._promise = (async () => {
+                try {
+                    // ดึงสองสาขาพร้อมกัน (เดิมต่อคิวกัน ช้ากว่าเท่าตัว)
+                    await Promise.all([fetchBranchData('AKRA', '&months=3'), fetchBranchData('TRD', '&months=3')]);
+                    if (sessionToken !== token) return;
+                    syncAllBranchesForAdmin._at = Date.now();
+                    syncAllBranchesForAdmin._token = token;
+                    _adminFullLoaded = false;
+
+                    if(!document.getElementById('view-admin-dash').classList.contains('hidden')) {
+                        renderAdminDashboard();
+                    }
+                } catch(e) {
+                    console.error("Admin background sync failed", e);
+                } finally {
+                    syncAllBranchesForAdmin._promise = null;
+                }
+            })();
+            return syncAllBranchesForAdmin._promise;
         }
 
         // เมื่อเลือกดูเดือนเก่ากว่าช่วงที่ cache 3 เดือนครอบคลุม ให้ดึงประวัติเต็มหนึ่งครั้ง
@@ -13648,6 +13703,13 @@
                 updateDailyDashboard();
             } else if (tab === 'my-profile') {
                 window.KpiIntegration?.refreshActivity();
+                if (typeof loadSkillsData === 'function') {
+                    Promise.resolve(loadSkillsData()).then(() => {
+                        if (!document.getElementById('view-my-profile')?.classList.contains('hidden') && typeof MY_PROFILE_DATA !== 'undefined' && MY_PROFILE_DATA?.incidentDataUnavailable) {
+                            renderMyProfileView(MY_PROFILE_DATA);
+                        }
+                    });
+                }
                 if (typeof loadMyProfileData === 'function') loadMyProfileData();
             } else if (tab === 'error') {
                 renderErrSeverity();
@@ -13668,6 +13730,7 @@
             } else if (tab === 'admin-dash') {
                 renderAdminDashboard();
                 refreshActions();
+                if (typeof syncAllBranchesForAdmin === 'function') syncAllBranchesForAdmin();
             } else if (tab === 'admin') {
                 renderAdminPanel();
                 refreshAdminStatus();
