@@ -718,6 +718,7 @@
         state.filter = filterMode;
         document.querySelectorAll('.kb-duty-filter-btn').forEach(btn => {
             const active = btn.dataset.people === filterMode;
+            btn.setAttribute('aria-selected', String(active));
             btn.classList.toggle('bg-white', active);
             btn.classList.toggle('text-blue-700', active);
             btn.classList.toggle('shadow-sm', active);

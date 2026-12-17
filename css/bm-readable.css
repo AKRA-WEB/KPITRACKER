@@ -22,6 +22,11 @@ body { --app-primary:var(--bm-primary); --app-primary-dark:var(--bm-primary-hove
 :is(#view-workload,#view-kanban,#view-billcount,#view-duties,#view-my-profile,#kpi-task-drawer) :is(.emp-label,button[class*="chip"],label:has(input[type="checkbox"]),.kb-carryover-label) { min-height:24px; cursor:pointer; }
 :is(#view-duties,#kb-duty-content) button { min-height:24px; }
 :is(#view-kanban,#view-duties,#view-billcount,#view-my-profile) input:is([type="date"],[type="month"]),.app-record-date { min-height:32px; }
+@media (max-width:767px), (pointer:coarse) {
+    :is(#view-workload,#view-kanban,#view-billcount,#view-duties,#view-my-profile,#kpi-task-drawer) :is(.emp-label,button[class*="chip"],label:has(input[type="checkbox"]),.kb-carryover-label) { min-height:44px; display:inline-flex; align-items:center; }
+    :is(#view-duties,#kb-duty-content) button { min-height:44px; }
+    :is(#view-kanban,#view-duties,#view-billcount,#view-my-profile) input:is([type="date"],[type="month"]),.app-record-date { min-height:44px; }
+}
 :is(#view-workload,#view-kanban,#view-billcount,#view-duties,#view-my-profile,#kpi-task-drawer) :is(button,input,select,textarea):focus-visible { outline:3px solid var(--bm-focus) !important; outline-offset:2px; }
 #kb-board-content h4, #live-bill-list-cards .truncate, #main-wl-primary-name, #main-wl-primary-desc { white-space:normal; overflow-wrap:anywhere; }
 @media(max-width:767px) { #view-billcount :is(input,select),#my-profile-month-input { max-width:100%; } #view-workload .flex:has(#wl-filter-search) { min-width:0; } }

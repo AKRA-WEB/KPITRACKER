@@ -25,6 +25,7 @@
         tasks: [],
         incomingIssues: [],
         view: 'board', // 'board' | 'list' | 'mine' | 'archive'
+        mobileLane: 'open', // 'issue' | 'open' | 'progress' | 'blocked' | 'done'
         search: '',
         ownerFilter: '',
         categoryFilter: '',
@@ -596,8 +597,37 @@
         }
     }
 
+    function setMobileLane(laneId) {
+        if (!['issue', 'open', 'progress', 'blocked', 'done'].includes(laneId)) return;
+        state.mobileLane = laneId;
+        renderBoard();
+    }
+
     function renderKanbanView(filtered) {
+        const q = state.search.trim().toLowerCase();
+        const pendingIssuesCount = (state.issueReady ? state.incomingIssues : []).filter(i => {
+            if (i.taskId) return false;
+            if (q && !`${i.title} ${i.description}`.toLowerCase().includes(q)) return false;
+            if (state.categoryFilter && i.category !== state.categoryFilter) return false;
+            return true;
+        }).length;
+        const lanes = [
+            { id: 'issue', label: 'ปัญหาแจ้งเข้า', dotClass: 'bg-purple-600', count: state.issueReady ? pendingIssuesCount : '—' },
+            ...STATUSES.map(s => ({ id: s.id, label: s.label, dotClass: s.dotClass, count: filtered.filter(t => t.status === s.id).length }))
+        ];
         return `
+            <div class="kb-mobile-lane-pills flex items-center gap-1.5 overflow-x-auto pb-2 mb-2" role="tablist" aria-label="เลือกคอลัมน์สถานะบอร์ดงาน">
+                ${lanes.map(l => {
+                    const active = state.mobileLane === l.id;
+                    return `
+                        <button type="button" role="tab" aria-selected="${active}" onclick="window.KpiKanbanBoard.setMobileLane(${jsArg(l.id)})" class="kb-mobile-lane-pill shrink-0 px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                            <span class="w-2 h-2 rounded-full ${l.dotClass}"></span>
+                            <span>${esc(l.label)}</span>
+                            <span class="kb-pill-count px-1.5 py-0.5 rounded-full text-[10px] font-num ${active ? 'text-white' : 'bg-slate-100 text-slate-700'}">${l.count}</span>
+                        </button>
+                    `;
+                }).join('')}
+            </div>
             <div class="kanban-grid grid grid-cols-1 md:grid-cols-5 gap-3.5 items-start overflow-x-auto pb-4">
                 ${renderIntakeLane()}
                 ${STATUSES.map(s => renderColumn(s, filtered.filter(t => t.status === s.id))).join('')}
@@ -616,7 +646,7 @@
         const claimed = issues.filter(i => i.taskId);
 
         return `
-            <section class="column issue-column rounded-2xl p-3 border border-purple-200/70 bg-[#eee8fa] min-h-[440px] flex flex-col" aria-label="ปัญหาแจ้งเข้า">
+            <section class="column issue-column rounded-2xl p-3 border border-purple-200/70 bg-[#eee8fa] min-h-[440px] flex flex-col${state.mobileLane === 'issue' ? '' : ' kb-mobile-lane-hidden'}" aria-label="ปัญหาแจ้งเข้า">
                 <div class="flex items-center justify-between pb-2 mb-2 border-b border-purple-200">
                     <div class="flex items-center gap-2 font-bold text-xs text-purple-900">
                         <span class="w-2.5 h-2.5 rounded-full bg-purple-600 inline-block"></span>
@@ -680,7 +710,7 @@
         };
 
         return `
-            <section class="column rounded-2xl p-3 border ${bgColors[statusDef.id]} min-h-[440px] flex flex-col" data-drop-status="${statusDef.id}" aria-label="${statusDef.label}">
+            <section class="column rounded-2xl p-3 border ${bgColors[statusDef.id]} min-h-[440px] flex flex-col${state.mobileLane === statusDef.id ? '' : ' kb-mobile-lane-hidden'}" data-drop-status="${statusDef.id}" aria-label="${statusDef.label}">
                 <div class="flex items-center justify-between pb-2 mb-2 border-b border-black/5">
                     <div class="flex items-center gap-2 font-bold text-xs">
                         <span class="w-2.5 h-2.5 rounded-full ${statusDef.dotClass} inline-block"></span>
@@ -1446,6 +1476,7 @@
         state.view = viewMode;
         document.querySelectorAll('.kb-view-btn').forEach(btn => {
             const active = btn.dataset.view === viewMode;
+            btn.setAttribute('aria-selected', String(active));
             btn.classList.toggle('bg-white', active);
             btn.classList.toggle('text-blue-700', active);
             btn.classList.toggle('shadow-sm', active);
@@ -1539,6 +1570,7 @@
         openClaimIssueModal,
         handleClaimIssue,
         setView,
+        setMobileLane,
         setMonth,
         setCarryover,
         toggleOverdue,
