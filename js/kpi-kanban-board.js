@@ -36,7 +36,10 @@
         activeTaskId: null,
         draggedTaskId: null,
         isInitialized: false,
-        deletionRequests: {}
+        deletionRequests: {},
+        cacheAt: 0,
+        cacheKey: '',
+        loadError: false
     };
 
     function context() { return window.getKpiTaskContext?.() || {token:null,branch:'',userUid:'',name:'',employees:[],can:()=>false}; }
@@ -132,6 +135,7 @@
         const c=context(),key=JSON.stringify([c.token,c.branch,String(c.userUid||'').toLowerCase(),scope()]);
         if(state.taskContextKey!==undefined&&state.taskContextKey!==key) {
             state.tasks=[];state.incomingIssues=[];state.employees=[];state.deletionRequests={};state.imageRetries={};
+            state.cacheAt=0;state.cacheKey='';state.loadError=false;
             state.lifecycleTicket=(state.lifecycleTicket||0)+1;state.loadTicket=(state.loadTicket||0)+1;
             state.saving=false;closeDrawer();
         }
@@ -157,6 +161,7 @@
             if (!taskContextCurrent(c,selected,ticket)) return null;
             const task=normalizeTask({...res.task,branch:candidate.branch||c.branch}); const i=state.tasks.findIndex(t=>t.id===task.id);
             if(i<0) state.tasks.unshift(task); else state.tasks[i]=task;
+            state.cacheAt=0;
             renderBoard(); window.onKpiTaskChanged?.(task); return task;
         } catch(err) { if(taskContextCurrent(c,selected,ticket)){notify('บันทึกไม่สำเร็จ กรุณารีเฟรชข้อมูลก่อนลองอีกครั้ง'); await loadKanbanBoard();} return null; }
         finally {if(taskContextCurrent(c,selected,ticket))state.saving=false;}
@@ -186,7 +191,7 @@
             if(!taskContextCurrent(c,selected,ticket))return;
             const next=normalizeTask(result.task||{});
             if(result.status!=='success'||next.dbId!==task.dbId||next.actionId!==task.actionId||next.branch!==task.branch||next.taskCode!==task.taskCode||next.isArchived!==archived)throw Error('invalid_response');
-            state.tasks=state.tasks.map(row=>row.id===task.id?next:row);closeDrawer();renderBoard();window.onKpiTaskChanged?.(next);
+            state.tasks=state.tasks.map(row=>row.id===task.id?next:row);state.cacheAt=0;closeDrawer();renderBoard();window.onKpiTaskChanged?.(next);
             notify(archived?'เก็บงานแล้ว ดูและคืนงานได้ที่ “งานที่เก็บไว้”':'คืนงานแล้ว');
         }catch(error) {
             if(taskContextCurrent(c,selected,ticket)){notify('ยังยืนยันการเก็บหรือคืนงานไม่ได้ กรุณาตรวจสอบข้อมูลล่าสุด');await loadKanbanBoard();}
@@ -202,7 +207,7 @@
         document.getElementById('kb-delete-task-code')?.focus();
     }
     function completeTaskDeletion(task,receipt) {
-        state.tasks=state.tasks.filter(row=>row.id!==task.id);delete state.deletionRequests[task.id];
+        state.tasks=state.tasks.filter(row=>row.id!==task.id);delete state.deletionRequests[task.id];state.cacheAt=0;
         closeDrawer();renderBoard();window.onKpiTaskChanged?.({...task,deleted:true,requestId:receipt.payload.requestId});notify('ลบงานและข้อมูลทั้งหมดแล้ว');
     }
     async function readTaskDeletion(task,receipt,c,selected,ticket) {
@@ -478,15 +483,20 @@
         }
     }
 
-    async function loadKanbanBoard() {
+    async function loadKanbanBoard(options) {
         syncMonthIdentity();syncTaskContext();closeDrawer();
         state.lifecycleTicket=(state.lifecycleTicket||0)+1;state.saving=false;
-        const c=context(),selected=scope(); const ticket=(state.loadTicket||0)+1; state.loadTicket=ticket;
+        const c=context(),selected=scope(),archive=state.view==='archive';
+        const cacheKey=JSON.stringify([c.token,c.branch,String(c.userUid||'').toLowerCase(),selected,archive]);
+        if(options&&typeof options==='object'&&options.cached===true&&c.token&&!state.loadError&&state.cacheKey===cacheKey&&state.cacheAt&&(Date.now()-state.cacheAt)<60000){
+            renderBranchScope();populateOwnerSelect();renderBoard();return;
+        }
+        const ticket=(state.loadTicket||0)+1; state.loadTicket=ticket;
         const pendingContent=document.getElementById('kb-board-content');
         if(pendingContent?.querySelector?.('[data-kpi-read-retry]')) pendingContent.innerHTML='<p role="status" class="p-6 text-slate-700">กำลังโหลดบอร์ดงาน…</p>';
         try {
             if (!c.token) throw Error('session_required');
-            const archive=state.view==='archive';renderBranchScope();
+            renderBranchScope();
             const results=await Promise.all(scopedBranches().map(async branch=>({branch,res:await window.AkraSupabaseKPI.getKanbanBoard(c.token,branch,{includeArchived:archive})})));
             if(ticket!==state.loadTicket||c.token!==context().token||c.branch!==context().branch||c.userUid!==context().userUid||selected!==scope()||archive!==(state.view==='archive'))return;
             if(results.some(({res})=>!Array.isArray(res.tasks)))throw Error('invalid_response');
@@ -494,15 +504,17 @@
             state.incomingIssues=results.flatMap(({branch,res})=>(res.incomingIssues||[]).map(i=>({...i,branch,id:branch+'::'+i.id,sourceId:i.id,taskId:i.taskId?branch+'::'+i.taskId:null})));
             state.employees=results.flatMap(({branch,res})=>(res.employees||c.employees||[]).map(e=>({...e,branch})));
             state.issueReady=results.every(({res})=>res.issueIntegrationReady===true);
+            state.cacheAt=Date.now();state.cacheKey=cacheKey;state.loadError=false;
             populateOwnerSelect(); renderBoard();
         } catch(err) {
             if(ticket!==state.loadTicket||c.token!==context().token||c.branch!==context().branch||c.userUid!==context().userUid||selected!==scope()||err?.reason==='session_changed'||err?.reason==='request_cancelled')return;
+            state.cacheAt=0;state.loadError=true;
             state.tasks=[];state.incomingIssues=[];
             state.employees=[];
             const summary=document.getElementById('kb-summary');if(summary)summary.textContent='';
             const content=document.getElementById('kb-board-content');
             const failure=window.AkraSupabaseKPI.describeReadError?.(err);
-            if(content)content.innerHTML=failure ? `<div role="alert" class="p-6 text-slate-700 bg-slate-50 rounded-xl"><strong>${failure.title}</strong><p>${failure.body}</p><button type="button" ${failure.retry ? 'data-kpi-read-retry' : ''} class="mt-3 px-3 py-2 border rounded-lg font-bold" onclick="${failure.retry ? 'this.disabled=true;window.KpiKanbanBoard.loadKanbanBoard()' : "window.AkraModule.home('https://akra-web.github.io/Main/')"}">${failure.retry ? 'ลองอีกครั้ง' : 'กลับหน้าหลัก'}</button></div>` : '<p role="alert" class="p-6 text-red-700 bg-red-50 rounded-xl">โหลดบอร์ดไม่สำเร็จ กรุณารีเฟรชข้อมูลหรือตรวจสอบสิทธิ์</p>';
+            if(content)content.innerHTML=failure ? `<div role="alert" class="p-6 text-slate-700 bg-slate-50 rounded-xl"><strong>${failure.title}</strong><p>${failure.body}</p><button type="button" ${failure.retry ? 'data-kpi-read-retry' : ''} class="mt-3 px-3 py-2 border rounded-lg font-bold" onclick="${failure.retry ? 'this.disabled=true;window.KpiKanbanBoard.loadKanbanBoard(true)' : "window.AkraModule.home('https://akra-web.github.io/Main/')"}">${failure.retry ? 'ลองอีกครั้ง' : 'กลับหน้าหลัก'}</button></div>` : '<p role="alert" class="p-6 text-red-700 bg-red-50 rounded-xl">โหลดบอร์ดไม่สำเร็จ กรุณารีเฟรชข้อมูลหรือตรวจสอบสิทธิ์</p>';
         }
     }
 
@@ -907,6 +919,7 @@
     function invalidate() {
         state.loadTicket=(state.loadTicket||0)+1;state.lifecycleTicket=(state.lifecycleTicket||0)+1;
         state.dashboardOpenTicket=(state.dashboardOpenTicket||0)+1;state.saving=false;
+        state.cacheAt=0;state.cacheKey='';state.loadError=false;
         state.tasks=[];state.incomingIssues=[];state.employees=[];state.deletionRequests={};state.imageRetries={};
         state.imageShellContext=null;state.draggedTaskId=null;state.taskContextKey=undefined;state.view='board';
         closeDrawer();renderBoard();
@@ -1420,7 +1433,8 @@
         try {
             const res=await window.AkraSupabaseKPI.claimIssueTask(c.token,{branch:issue.branch,issueId:issue.sourceId||issueId,ownerUid:data.get('owner'),dueDate:data.get('due'),initialStatus:data.get('status')==='open'?'Open':'In Progress'});
             if(!res?.task)throw Error('invalid_response');
-            await loadKanbanBoard();closeDrawer();notify('รับงานแล้ว');
+            state.cacheAt=0;
+            await loadKanbanBoard(true);closeDrawer();notify('รับงานแล้ว');
         } catch(err){notify('รับงานไม่สำเร็จ กรุณารีเฟรชข้อมูลก่อนลองอีกครั้ง');await loadKanbanBoard();}
         finally{state.saving=false;}
     }

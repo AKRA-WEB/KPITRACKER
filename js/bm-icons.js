@@ -24,8 +24,7 @@
         return graphic;
     }
     function render(root = document) {
-        const elements = Array.from(root.querySelectorAll?.('i[class]') || []);
-        if (root.matches?.('i[class]')) elements.unshift(root);
+        const elements = root?.matches?.('i[class]') ? [root] : Array.from(root?.querySelectorAll?.('i[class]') || []);
         for (const element of elements) {
             const alias = iconName(element);
             const unknown = Array.from(element.classList).find(name => /^fa-/.test(name) && !['fa-solid','fa-regular','fa-brands','fa-spin','fa-fw','fa-lg','fa-xs','fa-sm','fa-xl','fa-2xl','fa-1x','fa-2x','fa-3x','fa-4x','fa-5x'].includes(name) && !Object.hasOwn(window.BMIconData.aliases,name));
@@ -47,8 +46,12 @@
         document.head.appendChild(style); render();
         new MutationObserver(records => {
             for (const record of records) {
-                if (record.type === 'attributes') render(record.target);
-                else { render(record.target); for (const node of record.addedNodes) if (node.nodeType === 1) render(node); }
+                if (record.type === 'attributes') {
+                    if (record.target?.matches?.('i[class]')) render(record.target);
+                } else {
+                    if (record.target?.matches?.('i[class]')) render(record.target);
+                    for (const node of record.addedNodes) if (node.nodeType === 1) render(node);
+                }
             }
         }).observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['class']});
     }

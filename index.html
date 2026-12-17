@@ -310,7 +310,7 @@
                         <div id="wl-dashboard-activity-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto" aria-live="polite">
                             <div class="p-6 text-center text-xs text-slate-400">ยังไม่มีข้อมูลกิจกรรมจาก LINE</div>
                         </div>
-                        <div class="border-t border-slate-100 px-4 py-3 text-[10px] text-slate-400">รายละเอียดเอกสารยังอยู่ที่แท็บต้นทาง เพื่อไม่ทำข้อมูลซ้ำ</div>
+                        <div class="border-t border-slate-100 px-4 py-3 text-[10px] text-slate-400 flex flex-wrap items-center justify-between gap-2"><span>รายละเอียดเอกสารยังอยู่ที่แท็บต้นทาง เพื่อไม่ทำข้อมูลซ้ำ</span><a href="#billcount" onclick="event.preventDefault();switchTab('billcount')" class="font-bold text-indigo-600 hover:underline">ดูสรุปบิลเบิก LINE →</a></div>
                     </article>
 
                     <aside class="xl:col-span-5 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -975,7 +975,7 @@
                         <i class="fa-solid fa-clock text-amber-500"></i>
                         <span>เกินกำหนด (<span id="kb-overdue-count" class="font-num">0</span>)</span>
                     </button>
-                    <button type="button" onclick="window.KpiKanbanBoard.loadKanbanBoard()" class="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 flex items-center gap-1.5 transition-all" title="รีเฟรชข้อมูล">
+                    <button type="button" onclick="window.KpiKanbanBoard.loadKanbanBoard(true)" class="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 flex items-center gap-1.5 transition-all" title="รีเฟรชข้อมูล">
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
                 </div>
@@ -1001,7 +1001,7 @@
                         <i class="fa-solid fa-sliders text-indigo-600"></i>
                         <span>จัดการหน้าที่</span>
                     </button>
-                    <button type="button" onclick="window.KpiDutyMatrix.loadDutyMatrix()" class="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 flex items-center gap-1.5 transition-all" title="รีเฟรชข้อมูล">
+                    <button type="button" onclick="window.KpiDutyMatrix.loadDutyMatrix(true)" class="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 flex items-center gap-1.5 transition-all" title="รีเฟรชข้อมูล">
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
                 </div>
@@ -1073,7 +1073,11 @@
                     </h2>
                     <p class="text-xs text-slate-500">รายการเบิกผ่านกลุ่ม LINE แยกตามวัน</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="#workload" onclick="event.preventDefault();switchTab('workload')" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>ดู Workload รวม</span>
+                    </a>
                     <input type="date" id="record-date-billcount" aria-describedby="record-date-billcount-hint" aria-label="วันที่ Live Bill Sync" onchange="syncAppRecordDate(this.value); fetchLiveRequisitions(this.value);" class="app-record-date p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"><small id="record-date-billcount-hint" class="block text-xs text-slate-600">วันที่แสดงเป็น พ.ศ. · เลือกวันตามปฏิทินของอุปกรณ์</small>
                     <button type="button" onclick="fetchLiveRequisitions(document.getElementById('record-date-billcount') ? document.getElementById('record-date-billcount').value : null)" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer">
                         <i class="fa-solid fa-arrows-rotate"></i>
@@ -1317,9 +1321,12 @@
             <section class="bg-white border border-slate-200 rounded-xl p-4 mb-4" aria-label="กิจกรรมระบบรายวัน"><h3 class="font-bold text-slate-800">กิจกรรมระบบรายวัน</h3><div id="dash-activity-summary" role="status" class="text-sm text-slate-600 mt-2">กำลังโหลด...</div><p class="text-xs text-slate-500 mt-2">ใช้กิจกรรมชุดเดียวกับ Workload รวม แยกจากชั่วโมงที่บันทึกและงาน Kanban</p></section>
             <!-- Weekly Tasks -->            <!-- Active Actions Card on Dashboard -->
             <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="font-bold text-gray-800 mb-2 text-sm border-b border-gray-50 pb-2 flex justify-between items-center">
+                <h3 class="font-bold text-gray-800 mb-2 text-sm border-b border-gray-50 pb-2 flex flex-wrap justify-between items-center gap-2">
                     <span><i class="fa-solid fa-circle-exclamation text-purple-600 mr-2"></i>รายการติดตามงาน (Active Actions)</span>
-                    <span id="dash-actions-count" class="bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-md text-[9px] font-bold border border-purple-200">0 รายการ</span>
+                    <span class="flex items-center gap-1.5">
+                        <span id="dash-actions-count" class="bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-md text-[9px] font-bold border border-purple-200">0 รายการ</span>
+                        <button type="button" onclick="switchTab('kanban')" class="text-[11px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-1 rounded-lg transition-colors">เปิดบอร์ด Kanban →</button>
+                    </span>
                 </h3>
                 <div id="dash-actions-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
             </div>
@@ -1331,6 +1338,7 @@
                 <div class="flex flex-wrap justify-between items-start gap-3 border-b border-slate-100 pb-3 mb-3">
                     <div>
                         <h3 id="dash-eos-title" class="font-semibold text-slate-900 text-base mt-1">รายงานประจำวัน</h3>
+                        <a href="#daily-eos-card" class="text-[11px] font-bold text-blue-700 hover:underline">ไปที่แบบฟอร์มบันทึก EoS ↓</a>
                     </div>
                     <span id="dash-eos-status" class="text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">ยังไม่มีรายงาน</span>
                 </div>
@@ -1447,11 +1455,14 @@
                 </div>
             </div>
 
-            <!-- Weekly Tasks -->
-            <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="font-bold text-gray-800 mb-2 text-sm border-b border-gray-50 pb-2"><i class="fa-solid fa-list-check text-purple-500 mr-2"></i>สถานะแผนงานสัปดาห์นี้</h3>
-                <div id="dash-weekly-tasks" class="space-y-1.5"></div>
-            </div>
+            <!-- Weekly Tasks (Collapsed legacy section; canonical view is Kanban) -->
+            <details class="bg-white p-3 rounded-xl shadow-sm border border-gray-100">
+                <summary class="cursor-pointer font-bold text-gray-800 text-sm flex items-center justify-between select-none">
+                    <span><i class="fa-solid fa-list-check text-purple-500 mr-2"></i>สถานะแผนงานสัปดาห์นี้ (ข้อมูลรายวันเดิม)</span>
+                    <span class="text-[11px] font-medium text-slate-500">คลิกเพื่อดู</span>
+                </summary>
+                <div id="dash-weekly-tasks" class="space-y-1.5 mt-3 pt-2 border-t border-gray-100"></div>
+            </details>
 
             <!-- Employee Breakdown -->
             <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100">
@@ -1464,6 +1475,16 @@
                 </div>
                 <div id="dash-emp-breakdown" class="space-y-2.5"></div>
             </div>
+
+            <!-- Data Entry Zone: Separated from read-only metrics above -->
+            <div class="rounded-2xl border-2 border-blue-200 bg-blue-50/50 p-3 sm:p-4 space-y-4 md-colspan-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <div class="flex items-center gap-2">
+                        <span class="rounded-md bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">ส่วนบันทึกข้อมูล (Entry)</span>
+                        <span class="text-xs font-semibold text-slate-700">บันทึกสรุปงานประจำวันแยกจากตัวเลขสรุปด้านบน</span>
+                    </div>
+                    <button type="button" onclick="switchTab('kanban')" class="text-xs font-bold text-purple-700 hover:underline">จัดการงานติดตามทั้งหมดใน Kanban →</button>
+                </div>
 
             <!-- Daily End-of-Shift Executive Brief -->
             <section id="daily-eos-card" data-scoped-save-card class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm" aria-labelledby="eos-title">
@@ -1516,36 +1537,44 @@
                 </button>
             </section>
 
-            <!-- Structured Action Items Section -->
+            <!-- Structured Action Items Section (Legacy detail collapsed; canonical board is Kanban) -->
             <section id="record-actions-card" class="enterprise-card p-4 md-colspan-2 border-l-4 border-l-purple-700" aria-labelledby="record-actions-title">
-                <div class="border-b border-slate-100 pb-3 mb-4 flex justify-between items-center">
-                    <div>
-                        <h2 id="record-actions-title" class="text-lg font-semibold text-slate-900">รายการติดตามงาน / แก้ไขด่วน (Structured Actions)</h2>
-                        <p class="text-[11px] text-slate-500 mt-1">บันทึกประเด็นที่ต้องติดตามเป็นรายข้อ พร้อมผู้รับผิดชอบและวันครบกำหนด</p>
+                <details>
+                    <summary class="cursor-pointer flex flex-wrap justify-between items-center gap-2 select-none">
+                        <div>
+                            <h2 id="record-actions-title" class="text-base sm:text-lg font-semibold text-slate-900 inline-flex items-center gap-2">รายการติดตามงาน / แก้ไขด่วน (Structured Actions)</h2>
+                            <p class="text-[11px] text-slate-500 mt-0.5">ตารางรายการเดิม (แนะนำใช้บอร์ด Kanban เป็นหลัก) · คลิกเพื่อกางดูหรือเพิ่มรายการ</p>
+                        </div>
+                        <span class="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-lg">คลิกเพื่อดูตาราง</span>
+                    </summary>
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <div class="flex justify-end mb-3">
+                            <button type="button" onclick="openActionModalForCreate()" class="bg-purple-600 hover:bg-purple-700 active:scale-95 transition-all text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md flex items-center">
+                                <i class="fa-solid fa-plus mr-1.5"></i> เพิ่ม Action
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full min-w-[600px] text-xs text-left border-collapse">
+                                <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                                    <tr>
+                                        <th scope="col" class="p-2.5">หัวข้อ / รายละเอียด</th>
+                                        <th scope="col" class="p-2.5">หมวดหมู่</th>
+                                        <th scope="col" class="p-2.5">ระดับความรุนแรง</th>
+                                        <th scope="col" class="p-2.5">ผู้รับผิดชอบ</th>
+                                        <th scope="col" class="p-2.5">วันครบกำหนด</th>
+                                        <th scope="col" class="p-2.5">สถานะ</th>
+                                        <th scope="col" class="p-2.5 text-center">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="record-actions-table-body">
+                                    <tr><td colspan="7" class="p-4 text-center text-gray-400 bg-gray-50 border border-dashed border-gray-200 rounded-lg">ยังไม่มีรายการติดตามงานสำหรับวันนี้ · คลิก "+ เพิ่ม Action" เพื่อระบุหัวข้อ</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                    <button type="button" onclick="openActionModalForCreate()" class="bg-purple-600 hover:bg-purple-700 active:scale-95 transition-all text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md flex items-center">
-                        <i class="fa-solid fa-plus mr-1.5"></i> เพิ่ม Action
-                    </button>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[600px] text-xs text-left border-collapse">
-                        <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                            <tr>
-                                <th scope="col" class="p-2.5">หัวข้อ / รายละเอียด</th>
-                                <th scope="col" class="p-2.5">หมวดหมู่</th>
-                                <th scope="col" class="p-2.5">ระดับความรุนแรง</th>
-                                <th scope="col" class="p-2.5">ผู้รับผิดชอบ</th>
-                                <th scope="col" class="p-2.5">วันครบกำหนด</th>
-                                <th scope="col" class="p-2.5">สถานะ</th>
-                                <th scope="col" class="p-2.5 text-center">จัดการ</th>
-                            </tr>
-                        </thead>
-                        <tbody id="record-actions-table-body">
-                            <tr><td colspan="7" class="p-4 text-center text-gray-400 bg-gray-50 border border-dashed border-gray-200 rounded-lg">ยังไม่มีรายการติดตามงานสำหรับวันนี้ · คลิก "+ เพิ่ม Action" เพื่อระบุหัวข้อ</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+                </details>
             </section>
+            </div>
 
             <div class="h-4"></div>
         </div>
@@ -4281,6 +4310,12 @@
             const retry = document.getElementById('kpi-startup-retry'); if (retry) retry.hidden = true;
             window.AkraPerfDiagnostics?.invalidate?.();
             window.KpiKanbanBoard?.invalidate?.();
+            window.KpiDutyMatrix?.invalidate?.();
+            window.KpiIntegration?.invalidate?.();
+            if (typeof refreshActions === 'function') refreshActions._cache = null;
+            if (typeof loadMyProfileData === 'function') loadMyProfileData._cache = null;
+            if (typeof syncAllBranchesForAdmin === 'function') syncAllBranchesForAdmin._at = 0;
+            _skillsDataLoaded = false; _skillsDataLoadedToken = '';
             if (typeof clearStartupActivityPrefetch === 'function') clearStartupActivityPrefetch();
             ++kpiAuthAttempt;
             ++kpiConfigRequest;
@@ -7085,6 +7120,7 @@
                 const res = await AkraSupabaseKPI.saveSkillCatalogItem(sessionToken, skillPayload);
                 if (res.status === 'success') {
                     GLOBAL_SKILL_CATALOG = res.skills || [];
+                    if (typeof loadMyProfileData === 'function') loadMyProfileData._cache = null;
                     closeSkillModal();
                     renderAdminSkillsSettings();
                     showToast('บันทึกทักษะลงในคลังสำเร็จแล้ว');
@@ -7113,6 +7149,7 @@
                     if (!isCurrent()) return;
                     if (res.status === 'success') {
                         GLOBAL_SKILL_CATALOG = res.skills || [];
+                        if (typeof loadMyProfileData === 'function') loadMyProfileData._cache = null;
                         // Refresh employee skills if any were cascade removed
                         if (window.AkraSupabaseKPI?.getEmployeeSkills) {
                             const empRes = await AkraSupabaseKPI.getEmployeeSkills(sessionToken).catch(() => null);
@@ -7275,6 +7312,7 @@
                 const res = await AkraSupabaseKPI.saveEmployeeSkill(sessionToken, employeeUid, employeeName, skillCode, level, notes);
                 if (res.status === 'success') {
                     GLOBAL_EMPLOYEE_SKILLS = res.skills || [];
+                    if (typeof loadMyProfileData === 'function') loadMyProfileData._cache = null;
                     renderAdminSkillsSettings();
                     if (notesInput) notesInput.value = '';
                     showToast('บันทึกการรับรองทักษะสำเร็จแล้ว');
@@ -7554,6 +7592,13 @@
                 }
             }
 
+            const profileCacheKey = `${profileToken || ''}|${profileBranch || ''}|${MY_PROFILE_MONTH || ''}|${currentObj.uid || currentUid}`;
+            if (!force && typeof MY_PROFILE_DATA !== 'undefined' && MY_PROFILE_DATA && !MY_PROFILE_DATA.incidentDataUnavailable && loadMyProfileData._cache?.key === profileCacheKey && (Date.now() - loadMyProfileData._cache.ts) < 60000) {
+                renderMyProfileView(MY_PROFILE_DATA);
+                window.KpiIntegration?.renderActivity();
+                return;
+            }
+
             try {
                 let profile = null;
                 if (sessionToken && window.AkraSupabaseKPI?.getMyProfileSummary) {
@@ -7640,11 +7685,13 @@
                 }
 
                 MY_PROFILE_DATA = profile;
+                loadMyProfileData._cache = profile && !profile.incidentDataUnavailable ? { key: profileCacheKey, ts: Date.now() } : null;
                 renderMyProfileView(profile);
                 window.KpiIntegration?.renderActivity();
 
             } catch (err) {
                 if(!profileCurrent())return;
+                loadMyProfileData._cache = null;
                 const markup = kpiReadFailureMarkup(err, 'loadMyProfileData(true)');
                 if (readError && markup) { readError.innerHTML = markup; readError.hidden = false; }
                 console.error('loadMyProfileData error:', err);
@@ -7921,6 +7968,7 @@
 
                 if (res.status === 'success' && res.avatarUrl) {
                     if (MY_PROFILE_DATA) MY_PROFILE_DATA.avatarUrl = res.avatarUrl;
+                    if (typeof loadMyProfileData === 'function') loadMyProfileData._cache = null;
                     const avatarImg = document.getElementById('my-profile-avatar-img');
                     const avatarIcon = document.getElementById('my-profile-avatar');
                     if (avatarImg && avatarIcon) {
@@ -10655,6 +10703,7 @@
             updateDailyDashboard();
             if (typeof liveRequisitionsLoadedDate !== 'undefined' && liveRequisitionsLoadedDate !== val) {
                 liveRequisitionsLoadedDate = '';
+                window.KpiIntegration?.invalidate?.();
                 if (typeof ensureWorkloadActivityLoaded === 'function') ensureWorkloadActivityLoaded();
             }
         }
@@ -10711,6 +10760,11 @@
             if (window.KpiIncident?.state.busy) return showToast('กำลังบันทึกเหตุการณ์ กรุณารอสักครู่', true);
             currentBranch = branch;
             dashboardSelectedDate = 'ALL';
+            window.KpiKanbanBoard?.invalidate?.();
+            window.KpiDutyMatrix?.invalidate?.();
+            window.KpiIntegration?.invalidate?.();
+            if (typeof refreshActions === 'function') refreshActions._cache = null;
+            if (typeof loadMyProfileData === 'function') loadMyProfileData._cache = null;
             safeSessionStorage.setItem('active_branch', branch);
             document.getElementById('view-selector').classList.add('hidden');
             if(!perms) perms = USER_DB[String(currentUser).toLowerCase()] || [];
@@ -12964,21 +13018,28 @@
         }
 
         let actionRefreshTicket = 0;
-        window.onKpiTaskChanged = () => refreshActions(true);
+        window.onKpiTaskChanged = () => { refreshActions._cache = null; return refreshActions(true); };
         function openDashboardTask(id,branch,isKanban){
             if(isKanban) return window.KpiKanbanBoard?.openFromDashboard(id,branch);
             openActionModalForEdit(id);
         }
         async function refreshActions(force=false) {
             if (_fetchingActions && !force) return;
+            const roles = currentRoles || [];
+            const allBranches = roles.some(role => ['ADMIN','SUPERVISOR'].includes(String(role).toUpperCase()));
+            const cacheKey = `${sessionToken || ''}|${currentBranch || ''}|${allBranches}`;
+            if (!force && !_actionsLoadError && _actionsLoaded && refreshActions._cache?.key === cacheKey && (Date.now() - refreshActions._cache.ts) < 60000) {
+                renderExecutiveActionCenter();
+                loadRecordActionsForSelectedDate();
+                updateDailyDashboard();
+                return;
+            }
             const ticket=++actionRefreshTicket, token=sessionToken, branchAtStart=currentBranch;
             const isCurrent=()=>ticket===actionRefreshTicket&&sessionToken===token&&currentBranch===branchAtStart;
             _fetchingActions = true;
             updateDailyDashboard();
 
             try {
-                const roles = currentRoles || [];
-                const allBranches = roles.some(role => ['ADMIN','SUPERVISOR'].includes(String(role).toUpperCase()));
                 const branches = allBranches ? ['AKRA','TRD'] : [branchAtStart];
                 const data = (await Promise.all(branches.map(branch => AkraSupabaseKPI.getActions(token, branch)))).flat();
                 if (!Array.isArray(data)) {
@@ -12993,8 +13054,10 @@
                 if(!isCurrent())return;
                 ALL_ACTIONS = data;
                 _actionsLoadError = '';
+                refreshActions._cache = { key: cacheKey, ts: Date.now() };
             } catch(e) {
                 if(!isCurrent())return;
+                refreshActions._cache = null;
                 console.error("Failed to fetch actions", e);
                 if (e.reason === 'no_token') {
                     _actionsLoadError = 'ระบบไม่ได้รับ SSO token สำหรับ Action Items (รหัสวินิจฉัย: no_token)';
@@ -13445,7 +13508,8 @@
                         showToast("บันทึก Action Item สำเร็จ!");
                         const draftIndex = localActionsDraft.findIndex(act => act.actionId === actionItem.actionId);
                         if (draftIndex >= 0) localActionsDraft[draftIndex] = res.actionItem;
-                        await refreshActions();
+                        refreshActions._cache = null;
+                        await refreshActions(true);
                         renderRecordActionsTable();
                     } else if (res && res.status === 'conflict') {
                         showModal(
@@ -13689,20 +13753,20 @@
             if (tab === 'kanban') {
                 if (window.KpiKanbanBoard) {
                     window.KpiKanbanBoard.initEventListeners();
-                    window.KpiKanbanBoard.loadKanbanBoard();
+                    window.KpiKanbanBoard.loadKanbanBoard({ cached: true });
                 }
             } else if (tab === 'duties') {
                 if (window.KpiDutyMatrix) {
                     window.KpiDutyMatrix.initEventListeners();
-                    window.KpiDutyMatrix.loadDutyMatrix();
+                    window.KpiDutyMatrix.loadDutyMatrix({ cached: true });
                 }
             } else if (tab === 'dashboard') {
-                refreshActions(true);
-                window.KpiIntegration?.refreshActivity();
+                refreshActions();
+                window.KpiIntegration?.refreshActivity({ cached: true });
                 loadDashboardData();
                 updateDailyDashboard();
             } else if (tab === 'my-profile') {
-                window.KpiIntegration?.refreshActivity();
+                window.KpiIntegration?.refreshActivity({ cached: true });
                 if (typeof loadSkillsData === 'function') {
                     Promise.resolve(loadSkillsData()).then(() => {
                         if (!document.getElementById('view-my-profile')?.classList.contains('hidden') && typeof MY_PROFILE_DATA !== 'undefined' && MY_PROFILE_DATA?.incidentDataUnavailable) {

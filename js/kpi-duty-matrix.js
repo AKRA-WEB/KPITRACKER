@@ -34,7 +34,10 @@
         capacities: {},  // { [uid]: limitNumber }
         search: '',
         filter: 'all', // 'all' | 'over' | 'free'
-        isInitialized: false
+        isInitialized: false,
+        cacheAt: 0,
+        cacheKey: '',
+        loadError: false
     };
 
     function draftChanges(){
@@ -91,7 +94,7 @@
             if(!result?.matrices||payload.changes.some(row=>!Array.isArray(result.matrices[row.branch]?.assignments)||!Array.isArray(result.matrices[row.branch]?.catalog)||!result.matrices[row.branch]?.employeeRevisions))throw Error('invalid_response');
             state.loadTicket=(state.loadTicket||0)+1;
             for(const [branch,matrix] of Object.entries(result.matrices))if(state.matrices[branch])state.matrices[branch]={...state.matrices[branch],...matrix};
-            state.confirmed=structuredClone(state.matrices);state.retryBatch=null;state.draftSession=null;notify('บันทึกหน้าที่ทั้งหมดแล้ว');
+            state.confirmed=structuredClone(state.matrices);state.retryBatch=null;state.draftSession=null;state.cacheAt=Date.now();notify('บันทึกหน้าที่ทั้งหมดแล้ว');
         }catch(err){
             if(err.reason==='record_conflict'){state.conflict=true;notify('มีคนอื่นแก้ข้อมูลแล้ว รายการของคุณยังไม่ได้บันทึก กรุณายกเลิกเพื่อโหลดข้อมูลล่าสุด');}
             else{state.retryBatch=payload;notify('ยังยืนยันการบันทึกไม่ได้ รายการที่เลือกยังอยู่ กดบันทึกเพื่อตรวจคำขอเดิม หรือยกเลิกเพื่อโหลดล่าสุด');}
@@ -145,8 +148,9 @@
                 state.loadTicket=(state.loadTicket||0)+1;
                 const existing=state.matrices[c.branch];
                 state.matrices[c.branch]={...existing,...result,drivingCapabilities:result.drivingCapabilities??existing.drivingCapabilities};
+                state.cacheAt=0;
                 renderDuties();
-            }else await loadDutyMatrix();
+            }else{state.cacheAt=0;await loadDutyMatrix(true);}
             return true;
         }
         catch(err){
@@ -256,12 +260,16 @@
         });
     }
 
-    async function loadDutyMatrix(){
-        if(hasDrafts()&&!confirmLeave(()=>loadDutyMatrix()))return;
-        const c=baseContext(),ticket=(state.loadTicket||0)+1;state.loadTicket=ticket;
+    async function loadDutyMatrix(options){
+        if(hasDrafts()&&!confirmLeave(()=>loadDutyMatrix(options)))return;
+        const c=baseContext(),selected=scope(),cacheKey=JSON.stringify([c.token,c.branch,selected]);
+        if(options&&typeof options==='object'&&options.cached===true&&c.token&&!state.loadError&&state.matrices&&state.cacheKey===cacheKey&&state.cacheAt&&(Date.now()-state.cacheAt)<60000){
+            renderBranchScope();renderDuties();return;
+        }
+        const ticket=(state.loadTicket||0)+1;state.loadTicket=ticket;
         const pendingContent=document.getElementById('kb-duty-content');
         if(pendingContent?.querySelector?.('[data-kpi-read-retry]')) pendingContent.innerHTML='<p role="status" class="p-6 text-slate-700">กำลังโหลดตารางงาน…</p>';
-        const selected=scope();renderBranchScope();
+        renderBranchScope();
         try{
             if(!c.token)throw Error('session_required');
             const rows=await Promise.all(scopedBranches().map(async branch=>({branch,res:await window.AkraSupabaseKPI.getDutyMatrix(c.token,branch)})));
@@ -269,10 +277,11 @@
             if(rows.some(({res})=>!Array.isArray(res.catalog)||!Array.isArray(res.assignments)))throw Error('invalid_response');
             state.matrices=structuredClone(Object.fromEntries(rows.map(({branch,res})=>[branch,res])));
             state.confirmed=structuredClone(state.matrices);state.retryBatch=null;state.conflict=false;state.draftSession=null;
+            state.cacheAt=Date.now();state.cacheKey=cacheKey;state.loadError=false;
             if(!state.matrices[state.activeBranch])state.activeBranch=rows[0]?.branch;
             renderDuties();
-        }catch(err){if(ticket!==state.loadTicket||c.token!==baseContext().token||c.branch!==baseContext().branch||err?.reason==='session_changed'||err?.reason==='request_cancelled')return;state.matrices={};state.duties=[];state.assignments={};state.employees=[];
-            const content=document.getElementById('kb-duty-content'),failure=window.AkraSupabaseKPI.describeReadError?.(err);if(content)content.innerHTML=failure ? `<div role="alert" class="p-6 text-slate-700 bg-slate-50 rounded-xl"><strong>${failure.title}</strong><p>${failure.body}</p><button type="button" ${failure.retry ? 'data-kpi-read-retry' : ''} class="mt-3 px-3 py-2 border rounded-lg font-bold" onclick="${failure.retry ? 'this.disabled=true;window.KpiDutyMatrix.loadDutyMatrix()' : "window.AkraModule.home('https://akra-web.github.io/Main/')"}">${failure.retry ? 'ลองอีกครั้ง' : 'กลับหน้าหลัก'}</button></div>` : '<p role="alert" class="p-6 text-red-700 bg-red-50 rounded-xl">โหลดตารางงานไม่สำเร็จ กรุณารีเฟรชข้อมูลหรือตรวจสอบสิทธิ์</p>';
+        }catch(err){if(ticket!==state.loadTicket||c.token!==baseContext().token||c.branch!==baseContext().branch||err?.reason==='session_changed'||err?.reason==='request_cancelled')return;state.cacheAt=0;state.loadError=true;state.matrices={};state.duties=[];state.assignments={};state.employees=[];
+            const content=document.getElementById('kb-duty-content'),failure=window.AkraSupabaseKPI.describeReadError?.(err);if(content)content.innerHTML=failure ? `<div role="alert" class="p-6 text-slate-700 bg-slate-50 rounded-xl"><strong>${failure.title}</strong><p>${failure.body}</p><button type="button" ${failure.retry ? 'data-kpi-read-retry' : ''} class="mt-3 px-3 py-2 border rounded-lg font-bold" onclick="${failure.retry ? 'this.disabled=true;window.KpiDutyMatrix.loadDutyMatrix(true)' : "window.AkraModule.home('https://akra-web.github.io/Main/')"}">${failure.retry ? 'ลองอีกครั้ง' : 'กลับหน้าหลัก'}</button></div>` : '<p role="alert" class="p-6 text-red-700 bg-red-50 rounded-xl">โหลดตารางงานไม่สำเร็จ กรุณารีเฟรชข้อมูลหรือตรวจสอบสิทธิ์</p>';
             const summary=document.getElementById('kb-duty-summary');if(summary)summary.innerHTML='';
         }
     }
@@ -754,6 +763,7 @@
         initEventListeners,
         setBranchScope,
         runBranch,
+        invalidate(){state.cacheAt=0;state.cacheKey='';state.loadError=false;state.matrices={};state.confirmed={};state.duties=[];state.assignments={};state.employees=[];state.loadTicket=(state.loadTicket||0)+1;closeDrawer();},
         chooseCatalogBranch:()=>{if(state.busy)return;if(scope()==='ALL'){state.activeBranch=null;}openCatalog();}
     };
     window.addEventListener?.('beforeunload',event=>{if(hasDrafts()||state.busy){event.preventDefault();event.returnValue='';}});
